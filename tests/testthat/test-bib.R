@@ -150,3 +150,83 @@ test_that("bib works fine", {
 
 })
 
+test_that("urldate is not converted to url when url is missing (#40)", {
+    bibstyle_JSSRd()
+    bibstyle_JSSLongNames("JSSLongNames")
+
+    ## @article with doi and urldate (Zotero pattern): .toRd_styled drops the
+    ## doi.org url, which must not fall back to urldate via partial matching.
+    be_doi <- rbibutils::charToBib('@article{benjamini2001,
+      title = {The Control of the False Discovery Rate in Multiple Testing under Dependency},
+      author = {Benjamini, Yoav and Yekutieli, Daniel},
+      year = 2001,
+      journal = {The Annals of Statistics},
+      volume = {29},
+      number = {4},
+      pages = {1165--1188},
+      doi = {10.1214/aos/1013699998},
+      urldate = {2025-01-29}
+    }', direct = TRUE, texChars = "Rdpack")
+
+    for (pkg in c("Rdpack", "")) {
+        rd <- .toRd_styled(be_doi, pkg)
+        expect_match(rd, "\\\\doi\\{10\\.1214/aos/1013699998\\}")
+        expect_false(grepl("\\\\url\\{", rd))
+        expect_false(grepl("2025-01-29", rd, fixed = TRUE))
+    }
+
+    ## @article and @misc with urldate and neither doi nor url
+    be_nodoi <- rbibutils::charToBib('@article{smith2020,
+      author = {Smith, John},
+      title = {Some Article},
+      journal = {Some Journal},
+      year = 2020,
+      urldate = {2025-01-29}
+    }', direct = TRUE, texChars = "Rdpack")
+    expect_false(grepl("\\\\url\\{", .toRd_styled(be_nodoi, "Rdpack")))
+    expect_false(grepl("\\\\url\\{", tools::toRd(be_nodoi, style = "JSSRd")))
+
+    be_misc <- rbibutils::charToBib('@misc{doe2022,
+      author = {Doe, Jane},
+      title = {Misc Title},
+      year = 2022,
+      urldate = {2026-02-03}
+    }', direct = TRUE, texChars = "Rdpack")
+    expect_false(grepl("\\\\url\\{", .toRd_styled(be_misc, "Rdpack")))
+
+    ## @online without url vs with url
+    be_online_nourl <- rbibutils::charToBib('@online{n15,
+      author = {Navarro, D.},
+      title = {Learning statistics with R},
+      year = 2015,
+      urldate = {7-3-2021}
+    }', direct = TRUE, texChars = "Rdpack")
+    rd_online_nourl <- .toRd_styled(be_online_nourl, "Rdpack")
+    expect_false(grepl("\\\\url\\{", rd_online_nourl))
+    expect_match(rd_online_nourl, "\\(visited on 7-3-2021\\)")
+
+    be_online_url <- rbibutils::charToBib('@online{n15url,
+      author = {Navarro, D.},
+      title = {Learning statistics with R},
+      year = 2015,
+      url = {https://learningstatisticswithr.com/},
+      urldate = {7-3-2021}
+    }', direct = TRUE, texChars = "Rdpack")
+    rd_online_url <- .toRd_styled(be_online_url, "Rdpack")
+    expect_match(rd_online_url, "\\\\url\\{https://learningstatisticswithr\\.com/\\}")
+    expect_match(rd_online_url, "\\(visited on 7-3-2021\\)")
+
+    ## Entry with explicit non-DOI url and urldate keeps the real url only
+    be_real_url <- rbibutils::charToBib('@article{smith2021,
+      author = {Smith, John},
+      title = {Another Article},
+      journal = {Some Journal},
+      year = 2021,
+      url = {https://example.com/paper},
+      urldate = {2025-01-29}
+    }', direct = TRUE, texChars = "Rdpack")
+    rd_real_url <- .toRd_styled(be_real_url, "Rdpack")
+    expect_match(rd_real_url, "\\\\url\\{https://example\\.com/paper\\}")
+    expect_false(grepl("2025-01-29", rd_real_url, fixed = TRUE))
+})
+
