@@ -1245,6 +1245,17 @@ bibstyle_JSSRd <- function(style = "JSSRd", reset = FALSE, make_default = FALSE)
               }
           }
 
+          ## Avoid partial matching (e.g. paper$url matching paper$urldate); see issue #40
+          extraInfo <- function(paper) {
+              url <- paper[["url"]]
+              if (!is.null(url) && !any(nzchar(url)))
+                  url <- NULL
+              result <- paste(c(fmtNote(paper[["note"]]), fmtEprint(paper[["eprint"]]),
+                                fmtUrl(url)), collapse = ", ")
+              if (nzchar(result))
+                  result
+          }
+
         })
 
         env_style
